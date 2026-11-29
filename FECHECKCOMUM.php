@@ -36,29 +36,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['atualizar_conta'])) {
     $nova_senha =$_POST['nova_senha'];
     $confirma_senha =$_POST['confirma_senha'];
 
-    $foto_ok = false;
-    if (isset($_FILES['foto']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK && $_FILES['foto']['size'] > 0) {
-        $ext = strtolower(pathinfo($_FILES['foto']['name'], PATHINFO_EXTENSION));
-        $tamanho_mb = round($_FILES['foto']['size'] / 1024 / 1024, 1);
-        if ($_FILES['foto']['size'] > 10 * 1024 * 1024) {
-            $_SESSION['msg_erro'] = "A imagem é muito pesada ({$tamanho_mb}MB). O limite é 10MB.";
-        } elseif (!in_array($ext, ['jpg', 'jpeg', 'jfif', 'png', 'gif', 'webp', 'bmp', 'avif'], true)) {
-            $_SESSION['msg_erro'] = "Formato inválido" . (!empty($ext) ? " (.{$ext})" : "") . ". Use JPG, PNG, GIF ou WebP.";
-        } else {
-            $antiga = $conn->query("SELECT Foto FROM Usuarios WHERE id_user = " . (int)$id_usuario)->fetch_assoc()['Foto'] ?? '';
-            $foto_nome = 'user_' . $id_usuario . '_' . uniqid() . '.' . $ext;
-            if (move_uploaded_file($_FILES['foto']['tmp_name'], 'uploads/' . $foto_nome)) {
-                $stmt_f = $conn->prepare("UPDATE Usuarios SET Foto = ? WHERE id_user = ?");
-                $stmt_f->bind_param("si", $foto_nome, $id_usuario);
-                $stmt_f->execute();
-                if (!empty($antiga) && file_exists('uploads/' . $antiga)) @unlink('uploads/' . $antiga);
-                $foto_ok = true;
-            } else {
-                $_SESSION['msg_erro'] = "Não foi possível salvar a imagem. Tente novamente.";
-            }
-        }
-    }
-
     $stmt_check =$conn->prepare("SELECT Email, Senha FROM Usuarios WHERE id_user = ?");
     $stmt_check->bind_param("i", $id_usuario);$stmt_check->execute();
     $user_db =$stmt_check->get_result()->fetch_assoc();
@@ -79,13 +56,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['atualizar_conta'])) {
                 $stmt_upd->bind_param("si", $novo_email,$id_usuario);
                 $stmt_upd->execute();$_SESSION['msg_sucesso'] = "E-mail atualizado com sucesso!";
             } else {
-                if (!$foto_ok) $_SESSION['msg_warning'] = "Nenhuma alteração foi feita.";
+                $_SESSION['msg_warning'] = "Nenhuma alteração foi feita.";
             }
         }
     } catch (Exception $e) {$_SESSION['msg_erro'] = "Erro: O E-mail digitado já está em uso.";
-    }
-    if ($foto_ok) {
-        $_SESSION['msg_sucesso'] = isset($_SESSION['msg_sucesso']) ? $_SESSION['msg_sucesso'] . ' Foto de perfil atualizada!' : 'Foto de perfil atualizada com sucesso!';
     }
     session_write_close();
     header("Location: FECHECKCOMUM.php?aba=tab-conta");
@@ -235,6 +209,11 @@ if (isset($_GET['aba'])) {
                         Nenhum item corresponde aos critérios de filtragem.
                     </div>
                 <?php endif; ?>
+            </div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button type="button" id="btn-ver-mais-catalogo" class="btn-ver-mais" onclick="verMaisCatalogo()" style="display:none;">
+                    <i class="bi bi-plus-circle"></i> Ver mais
+                </button>
             </div>
         </div>
 
@@ -516,11 +495,36 @@ if (isset($_GET['aba'])) {
             document.getElementById('filter-dropdown').classList.remove('open');
         }
 
+        let limiteCatalogo = 30;
+        function aplicarLimiteCatalogo() {
+            const scope = document.getElementById('tab-catalogo');
+            if (!scope) return;
+            const cards = [...scope.querySelectorAll('.item-card')];
+            const btn = document.getElementById('btn-ver-mais-catalogo');
+            let count = 0;
+            cards.forEach(card => {
+                card.classList.remove('card-extra-hidden');
+                count++;
+                if (count > limiteCatalogo) card.classList.add('card-extra-hidden');
+            });
+            const restantes = Math.max(cards.length - limiteCatalogo, 0);
+            if (btn) {
+                btn.style.display = restantes > 0 ? 'inline-flex' : 'none';
+                btn.innerHTML = '<i class="bi bi-plus-circle"></i> Ver mais (' + restantes + ')';
+            }
+        }
+        function verMaisCatalogo() {
+            limiteCatalogo += 30;
+            aplicarLimiteCatalogo();
+        }
+        document.addEventListener('DOMContentLoaded', aplicarLimiteCatalogo);
+
         function aplicarFiltros() {
             const inputBusca = document.getElementById('search-bar');
             const termo = inputBusca ? inputBusca.value.toLowerCase().trim() : '';
             const cards = document.querySelectorAll('.item-card');
             let encontrou = false;
+            aplicarLimiteCatalogo();
 
             cards.forEach(card => {
                 const nome = (card.getAttribute('data-name') || '').toLowerCase();
@@ -567,8 +571,31 @@ if (isset($_GET['aba'])) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+        let limitePedidos = 5;
+        function aplicarLimitePedidos() {
+            const cards = [...document.querySelectorAll('#lista-de-pedidos-aluno .pedido-card')];
+            const btn = document.getElementById('btn-ver-mais-pedidos');
+            let count = 0;
+            cards.forEach(card => {
+                card.classList.remove('pedido-extra-hidden');
+                count++;
+                if (count > limitePedidos) card.classList.add('pedido-extra-hidden');
+            });
+            const restantes = Math.max(cards.length - limitePedidos, 0);
+            if (btn) {
+                btn.style.display = restantes > 0 ? 'inline-flex' : 'none';
+                btn.innerHTML = '<i class="bi bi-plus-circle"></i> Ver mais (' + restantes + ')';
+            }
+        }
+        function verMaisPedidos() {
+            limitePedidos += 5;
+            aplicarLimitePedidos();
+        }
+        document.addEventListener('DOMContentLoaded', aplicarLimitePedidos);
+
         function filterPedidos(status) {
             const cards = document.querySelectorAll('#lista-de-pedidos-aluno .pedido-card');
+            aplicarLimitePedidos();
             cards.forEach(card => {
                 if (status === 'todos' || card.getAttribute('data-status') === status) {
                     card.style.display = 'block';
