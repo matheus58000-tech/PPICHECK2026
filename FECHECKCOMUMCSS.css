@@ -62,6 +62,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helve
 .logout-btn:hover { max-width: 120px; background-color: rgba(220, 53, 69, 0.1); color: #dc3545; }
 .logout-btn:hover .nav-text { opacity: 1; transition-delay: 0.1s; }
 
+.card-extra-hidden, .pedido-extra-hidden { display: none !important; }
+.btn-ver-mais { background-color: var(--primary-color); color: #fff; border: none; padding: 12px 28px; border-radius: 10px; font-weight: bold; font-size: 0.95rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: 0.2s; }
+.btn-ver-mais:hover { background-color: var(--hover-color); transform: translateY(-2px); }
+
 .app-main-container { width: 95%; max-width: 1400px; margin: 2rem auto; padding: 0 2.5rem; flex-grow: 1; position: relative; }
 .page-title-container { display: flex; align-items: center; margin-bottom: 1.5rem; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0; }
 .page-title-container h1 { font-family: 'Archivo Black', sans-serif; font-size: 2.2rem; color: #000; text-transform: uppercase; letter-spacing: -0.5px; margin: 0; }
@@ -233,3 +237,31 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helve
 .custom-toast.success { background-color: #10ac84; }
 .custom-toast.error { background-color: #dc3545; }
 .custom-toast.warning { background-color: #ffc107; color: #333; }
+
+@media (max-width: 600px) {
+    .main-header { padding: 0.75rem 1rem; border-radius: 12px; }
+    .logo-header { max-width: 110px; }
+    .main-nav { gap: 4px; }
+    .app-main-container { width: 100%; padding: 0 0.75rem; margin-top: 1rem; }
+    .page-title-container h1 { font-size: 1.5rem; }
+    .content-area, .form-card { padding: 20px; border-radius: 12px; }
+    .item-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .item-image-container { height: 110px; }
+    .item-name { font-size: 0.9rem; }
+    .item-quantity { font-size: 0.75rem; }
+    .add-to-cart-btn { font-size: 0.85rem; padding: 8px 0; }
+    .search-container input { font-size: 16px; }
+    .qty-group input, .input-group input, .filter-select, .day-btn { font-size: 16px; }
+    .modal-content { padding: 1.25rem; width: 95%; }
+    .modal-content.large { padding: 20px; }
+    .days-options { flex-wrap: wrap; }
+    .day-btn { min-width: 70px; padding: 8px 5px; font-size: 0.85rem; }
+    .pedido-card { padding: 15px; }
+    .pedido-header h3 { font-size: 1rem; }
+    .account-grid { gap: 15px; }
+    .account-actions { flex-direction: column; }
+    .btn-acc-cancel, .btn-acc-save { width: 100%; justify-content: center; }
+    .cart-item { padding: 1rem; gap: 1rem; }
+    .cart-item-img { width: 60px; height: 60px; }
+    .toast, .custom-toast { left: 10px; right: 10px; bottom: 10px; }
+}
