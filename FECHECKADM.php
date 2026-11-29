@@ -214,6 +214,11 @@ global $aba_ativa, $sub_aba_ativa, $conn, $id_usuario;
                 </div>
             <?php endif; ?>
         </div>
+        <div style="text-align: center; margin-top: 20px;">
+            <button type="button" id="btn-ver-mais-catalogo" class="btn-ver-mais" onclick="verMaisCatalogo()" style="display:none;">
+                <i class="bi bi-plus-circle"></i> Ver mais
+            </button>
+        </div>
     </main>
 
     <?php include 'CARRINHOCHECKADM.php'; ?>
@@ -699,8 +704,32 @@ function cancelarPedido(id) {
     }, 'Cancelar Pedido');
 }
 
+let limitePedidos = 5;
+function aplicarLimitePedidos() {
+    const cards = [...document.querySelectorAll('#lista-de-pedidos-aluno .pedido-card')];
+    const btn = document.getElementById('btn-ver-mais-pedidos');
+    let count = 0;
+    cards.forEach(card => {
+        card.classList.remove('pedido-extra-hidden');
+        count++;
+        if (count > limitePedidos) card.classList.add('pedido-extra-hidden');
+    });
+    const restantes = Math.max(cards.length - limitePedidos, 0);
+    if (btn) {
+        btn.style.display = restantes > 0 ? 'inline-flex' : 'none';
+        btn.innerHTML = '<i class="bi bi-plus-circle"></i> Ver mais (' + restantes + ')';
+    }
+}
+function verMaisPedidos() {
+    limitePedidos += 5;
+    aplicarLimitePedidos();
+}
+document.addEventListener('DOMContentLoaded', aplicarLimitePedidos);
+
 function filterPedidos(status) {
-    document.querySelectorAll('#lista-de-pedidos-aluno .pedido-card').forEach(card => {
+    const cards = document.querySelectorAll('#lista-de-pedidos-aluno .pedido-card');
+    aplicarLimitePedidos();
+    cards.forEach(card => {
         card.style.display = (status === 'todos' || card.getAttribute('data-status') === status) ? 'block' : 'none';
     });
 }
@@ -769,11 +798,36 @@ async function confirmRenewal() {
             document.getElementById('filter-dropdown').classList.remove('open');
         }
 
+        let limiteCatalogo = 30;
+        function aplicarLimiteCatalogo() {
+            const scope = document.getElementById('view-catalogo');
+            if (!scope) return;
+            const cards = [...scope.querySelectorAll('.item-card')];
+            const btn = document.getElementById('btn-ver-mais-catalogo');
+            let count = 0;
+            cards.forEach(card => {
+                card.classList.remove('card-extra-hidden');
+                count++;
+                if (count > limiteCatalogo) card.classList.add('card-extra-hidden');
+            });
+            const restantes = Math.max(cards.length - limiteCatalogo, 0);
+            if (btn) {
+                btn.style.display = restantes > 0 ? 'inline-flex' : 'none';
+                btn.innerHTML = '<i class="bi bi-plus-circle"></i> Ver mais (' + restantes + ')';
+            }
+        }
+        function verMaisCatalogo() {
+            limiteCatalogo += 30;
+            aplicarLimiteCatalogo();
+        }
+        document.addEventListener('DOMContentLoaded', aplicarLimiteCatalogo);
+
         function aplicarFiltros() {
             const inputBusca = document.getElementById('input-busca');
             const termo = inputBusca ? inputBusca.value.toLowerCase().trim() : '';
             const cards = document.querySelectorAll('#view-catalogo .item-card');
             let encontrou = false;
+            aplicarLimiteCatalogo();
 
             cards.forEach(card => {
                 const nome = (card.getAttribute('data-name') || '').toLowerCase();
