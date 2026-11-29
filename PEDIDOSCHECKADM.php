@@ -20,4 +20,9 @@
     <div class="pedidos-list" id="lista-de-pedidos-aluno" style="margin-left:0;">
         <?php renderPedidosUsuario($conn, $id_usuario); ?>
     </div>
+    <div style="text-align: center; margin-top: 20px;">
+        <button type="button" id="btn-ver-mais-pedidos" class="btn-ver-mais" onclick="verMaisPedidos()" style="display:none;">
+            <i class="bi bi-plus-circle"></i> Ver mais
+        </button>
+    </div>
 </main>
