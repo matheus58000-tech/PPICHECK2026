@@ -1,12 +1,28 @@
 <?php
+if (basename($_SERVER['PHP_SELF']) === basename(__FILE__)) {
+    header("Location: index.php");
+    exit();
+}
+
+if (!function_exists('formatarCPFExibicaoComum')) {
+    function formatarCPFExibicaoComum($cpf) {
+        $d = preg_replace('/\D/', '', (string)$cpf);
+        if (strlen($d) === 11) {
+            return substr($d, 0, 3) . '.' . substr($d, 3, 3) . '.' . substr($d, 6, 3) . '-' . substr($d, 9, 2);
+        }
+        return (string)$cpf;
+    }
+}
+
 $stmt = $conn->prepare("SELECT Nome, CPF, Matricula, Email, status FROM Usuarios WHERE id_user = ?");
 $stmt->bind_param("i", $id_usuario);
 $stmt->execute();
 $resultado = $stmt->get_result();
 $dados_usuario = $resultado->fetch_assoc();
+$stmt->close();
 
 $nome_exibicao = htmlspecialchars($dados_usuario['Nome'] ?? '');
-$cpf_exibicao = htmlspecialchars($dados_usuario['CPF'] ?? '');
+$cpf_exibicao = htmlspecialchars(formatarCPFExibicaoComum($dados_usuario['CPF'] ?? ''));
 $matricula_exibicao = htmlspecialchars($dados_usuario['Matricula'] ?? '');
 $email_exibicao = htmlspecialchars($dados_usuario['Email'] ?? '');
 $status_exibicao = $dados_usuario['status'] ?? 'ativo';
@@ -15,11 +31,9 @@ $toast_script = "";
 if (isset($_SESSION['msg_erro'])) {
     $msg = addslashes($_SESSION['msg_erro']);
     $toast_script = "showToast('{$msg}', 'error');";
-    unset($_SESSION['msg_erro']);
 } elseif (isset($_SESSION['msg_sucesso'])) {
     $msg = addslashes($_SESSION['msg_sucesso']);
     $toast_script = "showToast('{$msg}', 'success');";
-    unset($_SESSION['msg_sucesso']);
 } elseif (isset($_SESSION['msg_warning'])) {
     $msg = addslashes($_SESSION['msg_warning']);
     $toast_script = "showToast('{$msg}', 'warning');";
@@ -80,7 +94,6 @@ unset($_SESSION['msg_erro'], $_SESSION['msg_sucesso'], $_SESSION['msg_warning'])
         <form id="account-form" method="POST" action="FECHECKCOMUM.php">
             <input type="hidden" name="atualizar_conta" value="1">
 
-            
             <?php if ($status_exibicao === 'bloqueado'): ?>
                 <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 8px; margin-bottom: 25px; font-weight: bold; text-align: center; border: 1px solid #f5c6cb;">
                     <i class="bi bi-slash-circle"></i> ATENÇÃO: Sua conta está atualmente bloqueada pelo Administrador. Você não poderá realizar novos pedidos.
@@ -88,7 +101,6 @@ unset($_SESSION['msg_erro'], $_SESSION['msg_sucesso'], $_SESSION['msg_warning'])
             <?php endif; ?>
 
             <div class="account-grid">
-
                 <div class="account-column">
                     <div class="readonly-notice">
                         <strong><i class="bi bi-info-circle"></i> Informações Fixas</strong><br>
@@ -111,7 +123,6 @@ unset($_SESSION['msg_erro'], $_SESSION['msg_sucesso'], $_SESSION['msg_warning'])
                     </div>
                 </div>
 
-               
                 <div class="account-column">
                     <div class="input-group">
                         <label>Email</label>
@@ -125,7 +136,7 @@ unset($_SESSION['msg_erro'], $_SESSION['msg_sucesso'], $_SESSION['msg_warning'])
                     
                     <div class="input-group">
                         <label>Nova Senha</label>
-                        <input type="password" name="nova_senha" placeholder="Crie uma nova senha">
+                        <input type="password" name="nova_senha" placeholder="Mín. 8 caracteres, 1 maiúscula, 1 número e 1 símbolo">
                     </div>
                     
                     <div class="input-group">
@@ -138,7 +149,6 @@ unset($_SESSION['msg_erro'], $_SESSION['msg_sucesso'], $_SESSION['msg_warning'])
                         <button type="submit" class="btn-acc-save"><i class="bi bi-save"></i> Salvar Alterações</button>
                     </div>
                 </div>
-                
             </div>
         </form>
     </div> 

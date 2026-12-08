@@ -1,4 +1,10 @@
-<?php require_once 'pedidos_helpers.php'; ?>
+<?php
+if (basename($_SERVER['PHP_SELF']) === basename(__FILE__)) {
+    header("Location: index.php");
+    exit();
+}
+require_once 'pedidos_helpers.php';
+?>
 <div id="tab-pedidos" class="spa-tab" style="display: none;">
 
     <div class="filter-actions" style="margin-bottom: 1.5rem;">

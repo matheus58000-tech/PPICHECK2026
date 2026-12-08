@@ -5,8 +5,8 @@ mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 date_default_timezone_set('America/Sao_Paulo');
 header('Content-Type: application/json; charset=utf-8');
 
-define('LIMITE_RETIRADAS_ATIVAS', 3); // Máximo de pedidos/retiradas simultâneos em aberto por usuário
-define('LIMITE_RENOVACOES', 2);       // Máximo de vezes que um mesmo pedido pode ser renovado
+define('LIMITE_RETIRADAS_ATIVAS', 3);
+define('LIMITE_RENOVACOES', 2);
 
 class RegraNegocio extends Exception {}
 
@@ -70,12 +70,16 @@ try {
     switch ($acao) {
 
         case 'criar':
-            $u = $conn->query("SELECT status FROM Usuarios WHERE id_user = $id_usuario")->fetch_assoc();
+            $stmtU = $conn->prepare("SELECT status FROM Usuarios WHERE id_user = ?");
+            $stmtU->bind_param("i", $id_usuario);
+            $stmtU->execute();
+            $u = $stmtU->get_result()->fetch_assoc();
+            $stmtU->close();
+
             if (!$u || $u['status'] === 'bloqueado') {
                 throw new RegraNegocio('Sua conta está bloqueada pelo Administrador.');
             }
 
-            // Verifica o limite de retiradas/pedidos simultâneos em aberto
             $stmtLim = $conn->prepare("SELECT COUNT(*) AS total FROM Pedido WHERE id_user = ? AND Status_pedido IN ('Pendente', 'Separacao', 'Pronto', 'Retirado')");
             $stmtLim->bind_param("i", $id_usuario);
             $stmtLim->execute();
@@ -150,7 +154,6 @@ try {
 
             $prazo = calcularPrazo($in);
 
-            // Limites de renovação por tipo de prazo
             $limitesRenov = ['7' => 4, '15' => 2, '30' => 1, 'dinamico' => 1];
             $colunasRenov = ['7' => 'renov_7', '15' => 'renov_15', '30' => 'renov_30', 'dinamico' => 'renov_dinamico'];
             $rotulosRenov = ['7' => '7 dias', '15' => '15 dias', '30' => '30 dias', 'dinamico' => 'prazo dinâmico'];

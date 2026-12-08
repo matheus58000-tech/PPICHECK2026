@@ -1,4 +1,9 @@
 <?php
+if (basename($_SERVER['PHP_SELF']) === basename(__FILE__)) {
+    header("Location: index.php");
+    exit();
+}
+
 function estilosPedidos() {
     static $feito = false;
     if ($feito) return;
@@ -15,7 +20,6 @@ function estilosPedidos() {
 <?php }
 
 function statusPedidoInfo($status) {
-    // [data-status do filtro, classe da tag, rótulo, índice na timeline]
     $map = [
         'Pendente'   => ['aguardando', 'status-aguardando', 'Em Análise', 0],
         'Separacao'  => ['producao',   'status-preparacao', 'Em Separação', 1],
@@ -139,7 +143,7 @@ function renderPedidosUsuario($conn, $id_user) {
                 <div class="prazo-devolucao <?php echo $cls; ?>"><i class="bi <?php echo $ico; ?>"></i><span><?php echo $msg; ?></span></div>
                 <div class="pedido-actions">
                     <?php if ($podeRenovar): ?>
-                        <button class="btn-renovar" data-restantes='<?php echo htmlspecialchars(json_encode($restantesMap), ENT_QUOTES); ?>' onclick="openRenewalModal(<?php echo (int)$p['id_pedido']; ?>, this)">
+                        <button type="button" class="btn-renovar" data-restantes='<?php echo htmlspecialchars(json_encode($restantesMap), ENT_QUOTES); ?>' onclick="openRenewalModal(<?php echo (int)$p['id_pedido']; ?>, this)">
                             <i class="bi bi-arrow-repeat"></i> Renovar Empréstimo
                         </button>
                     <?php else: ?>
@@ -152,7 +156,7 @@ function renderPedidosUsuario($conn, $id_user) {
                 <div class="prazo-devolucao success"><i class="bi bi-check-circle-fill"></i><span>Pedido encerrado em <?php echo fmtData($p['Data_devolvida']); ?>.</span></div>
             <?php elseif ($p['Status_pedido'] === 'Pendente'): ?>
                 <div class="pedido-actions">
-                    <button class="btn-cancelar-pedido" onclick="cancelarPedido(<?php echo (int)$p['id_pedido']; ?>)"><i class="bi bi-x-circle"></i> Cancelar Pedido</button>
+                    <button type="button" class="btn-cancelar-pedido" onclick="cancelarPedido(<?php echo (int)$p['id_pedido']; ?>)"><i class="bi bi-x-circle"></i> Cancelar Pedido</button>
                 </div>
             <?php endif; ?>
 

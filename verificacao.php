@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/sessao.php';
 require_once __DIR__ . '/conexao.php';
 
 if (!isset($_SESSION['codigo_verificacao'])) {
@@ -57,13 +57,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $erro = "";
             } elseif ($acao === 'primeiro_login') {
                 $dados = $_SESSION['login_temp'];
+                $id_upd = (int)$dados['id_user'];
                 $stmt_update = $conn->prepare("UPDATE Usuarios SET validado = 'sim' WHERE id_user = ?");
-                $stmt_update->bind_param("i", $dados['id_user']);
+                $stmt_update->bind_param("i", $id_upd);
                 $stmt_update->execute();
                 $stmt_update->close();
 
                 session_regenerate_id(true);
-                $_SESSION['usuario_id']   = $dados['id_user'];
+                $_SESSION['usuario_id']   = $id_upd;
                 $_SESSION['usuario_nome'] = $dados['Nome'];
                 $_SESSION['usuario_tipo'] = $dados['Tipo_user'];
 
@@ -129,15 +130,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $erro = "As senhas não coincidem.";
         } else {
             $dados = $_SESSION['login_temp'];
+            $id_upd = (int)$dados['id_user'];
             $senha_hash = password_hash($nova_senha, PASSWORD_DEFAULT);
 
             $stmt_update = $conn->prepare("UPDATE Usuarios SET Senha = ?, validado = 'sim' WHERE id_user = ?");
-            $stmt_update->bind_param("si", $senha_hash, $dados['id_user']);
+            $stmt_update->bind_param("si", $senha_hash, $id_upd);
             $stmt_update->execute();
             $stmt_update->close();
 
             session_regenerate_id(true);
-            $_SESSION['usuario_id']   = $dados['id_user'];
+            $_SESSION['usuario_id']   = $id_upd;
             $_SESSION['usuario_nome'] = $dados['Nome'];
             $_SESSION['usuario_tipo'] = $dados['Tipo_user'];
 
@@ -210,7 +212,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             <div class="error-text" style="color: #dc3545; text-align: center; font-weight: bold; margin-bottom: 15px; background: #fff8f8; padding: 10px; border-radius: 6px; border: 1px solid #ffcaca;"><i class="bi bi-exclamation-circle-fill"></i> <?php echo $erro; ?></div>
                         <?php endif; ?>
 
-                        <form method="POST">
+                        <form method="POST" action="verificacao.php">
                             <div class="code-container">
                                 <input type="text" class="code-box" name="digit1" maxlength="1" inputmode="numeric" required autocomplete="off" autofocus>
                                 <input type="text" class="code-box" name="digit2" maxlength="1" inputmode="numeric" required autocomplete="off">
@@ -234,7 +236,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             <div class="error-text" style="color: #dc3545; text-align: center; font-weight: bold; margin-bottom: 15px; background: #fff8f8; padding: 10px; border-radius: 6px; border: 1px solid #ffcaca;"><i class="bi bi-exclamation-circle-fill"></i> <?php echo $erro; ?></div>
                         <?php endif; ?>
 
-                        <form method="POST">
+                        <form method="POST" action="verificacao.php">
                             <div class="input-group" style="margin-bottom: 25px;">
                                 <input type="password" name="nova_senha" id="rec-senha" placeholder="Nova Senha" required>
                                 <i class="bi bi-eye toggle-password"></i>

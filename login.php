@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/sessao.php';
 require_once __DIR__ . '/conexao.php';
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
@@ -38,7 +38,7 @@ if ($resultado->num_rows > 0) {
         exit();
     }
 
-    // 1º acesso de conta criada internamente no laboratório (Senha nula ou vazia): entra somente com CPF
+    // 1º acesso de conta criada internamente no laboratório (Senha nula ou vazia)
     if (empty($usuario['Senha'])) {
         unset($_SESSION['etapa_criacao_senha'], $_SESSION['recuperacao_verificada'], $_SESSION['email_recuperacao'], $_SESSION['login_cpf_anterior']);
 
@@ -61,7 +61,6 @@ if ($resultado->num_rows > 0) {
         exit();
     }
 
-    // Conta já possui senha definida: exige senha válida
     if ($senha === '') {
         $_SESSION['erro_campo'] = "senha";
         $_SESSION['erro_msg']   = "Esta conta já possui senha. Digite sua senha para entrar.";

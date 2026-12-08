@@ -1,4 +1,9 @@
-<?php require_once 'pedidos_helpers.php'; ?>
+<?php 
+if (basename($_SERVER['PHP_SELF']) === basename(__FILE__)) {
+    header("Location: index.php");
+    exit();
+}
+require_once 'pedidos_helpers.php'; ?>
 <main id="view-pedidos" class="main-view pedidos-main-container" style="display:none;">
     <div class="page-header-row">
         <h2>Meus Pedidos</h2>

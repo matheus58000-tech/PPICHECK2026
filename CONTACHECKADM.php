@@ -1,58 +1,78 @@
 <?php
+if (basename($_SERVER['PHP_SELF']) === basename(__FILE__)) {
+    header("Location: index.php");
+    exit();
+}
+
+if (!function_exists('formatarCPFExibicao')) {
+    function formatarCPFExibicao($cpf) {
+        $d = preg_replace('/\D/', '', (string)$cpf);
+        if (strlen($d) === 11) {
+            return substr($d, 0, 3) . '.' . substr($d, 3, 3) . '.' . substr($d, 6, 3) . '-' . substr($d, 9, 2);
+        }
+        return (string)$cpf;
+    }
+}
+
 $mensagem_conta = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['atualizar_conta'])) {
     global $aba_ativa;
     $aba_ativa = "view-conta"; 
-    $novo_email = trim($_POST['email']);
-    $senha_atual = $_POST['senha_atual'];
-    $nova_senha = $_POST['nova_senha'];
-    $confirma_senha = $_POST['confirma_senha'];
+    $novo_email = mb_strtolower(trim($_POST['email'] ?? ''), 'UTF-8');
+    $senha_atual = $_POST['senha_atual'] ?? '';
+    $nova_senha = $_POST['nova_senha'] ?? '';
+    $confirma_senha = $_POST['confirma_senha'] ?? '';
 
     $stmt_check = $conn->prepare("SELECT Email, Senha FROM Usuarios WHERE id_user = ?");
     $stmt_check->bind_param("i", $id_usuario);
     $stmt_check->execute();
     $resultado_check = $stmt_check->get_result();
     $user_db = $resultado_check->fetch_assoc();
+    $stmt_check->close();
 
     try {
-        if (!empty($nova_senha)) {
-            if ($nova_senha !== $confirma_senha) {
+        if (!filter_var($novo_email, FILTER_VALIDATE_EMAIL)) {
+            $mensagem_conta = "showToast('Digite um e-mail válido.', 'error');";
+        } elseif (!empty($nova_senha)) {
+            if (strlen($nova_senha) < 8 || !preg_match('/[A-Z]/', $nova_senha) || !preg_match('/[0-9]/', $nova_senha) || !preg_match('/[^A-Za-z0-9]/', $nova_senha)) {
+                $mensagem_conta = "showToast('A nova senha deve ter mín. 8 caracteres, 1 maiúscula, 1 número e 1 símbolo.', 'error');";
+            } elseif ($nova_senha !== $confirma_senha) {
                 $mensagem_conta = "showToast('As novas senhas não coincidem.', 'error');";
-            } else if (!password_verify($senha_atual, $user_db['Senha'])) {
+            } elseif (!password_verify($senha_atual, $user_db['Senha'])) {
                 $mensagem_conta = "showToast('A senha atual está incorreta.', 'error');";
             } else {
                 $senha_hash = password_hash($nova_senha, PASSWORD_DEFAULT);
                 $stmt_upd = $conn->prepare("UPDATE Usuarios SET Email = ?, Senha = ? WHERE id_user = ?");
                 $stmt_upd->bind_param("ssi", $novo_email, $senha_hash, $id_usuario);
                 $stmt_upd->execute();
+                $stmt_upd->close();
                 $mensagem_conta = "showToast('Dados e senha atualizados com sucesso!', 'success');";
             }
         } else {
-           
-            if ($novo_email !== $user_db['Email']) {
+            if ($novo_email !== mb_strtolower($user_db['Email'], 'UTF-8')) {
                 $stmt_upd = $conn->prepare("UPDATE Usuarios SET Email = ? WHERE id_user = ?");
                 $stmt_upd->bind_param("si", $novo_email, $id_usuario);
                 $stmt_upd->execute();
+                $stmt_upd->close();
                 $mensagem_conta = "showToast('Email atualizado com sucesso!', 'success');";
             } else {
-               
                 $mensagem_conta = "showToast('Nenhuma alteração foi feita.', 'warning');";
             }
         }
     } catch (mysqli_sql_exception $e) {
         $mensagem_conta = "showToast('Erro: O E-mail digitado já está em uso.', 'error');";
     }
-
 }
 
 $stmt = $conn->prepare("SELECT Nome, CPF, SIAPE, Email FROM Usuarios WHERE id_user = ?");
 $stmt->bind_param("i", $id_usuario);
 $stmt->execute();
 $dados_usuario = $stmt->get_result()->fetch_assoc();
+$stmt->close();
 
 $nome_exibicao = htmlspecialchars($dados_usuario['Nome'] ?? '');
-$cpf_exibicao = htmlspecialchars($dados_usuario['CPF'] ?? '');
+$cpf_exibicao = htmlspecialchars(formatarCPFExibicao($dados_usuario['CPF'] ?? ''));
 $siape_exibicao = htmlspecialchars($dados_usuario['SIAPE'] ?? '');
 $email_exibicao = htmlspecialchars($dados_usuario['Email'] ?? '');
 ?>

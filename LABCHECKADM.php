@@ -1,4 +1,9 @@
 <?php
+if (basename($_SERVER['PHP_SELF']) === basename(__FILE__)) {
+    header("Location: index.php");
+    exit();
+}
+
 $mensagem_lab = "";
 $erros_lab = [];
 
@@ -35,6 +40,16 @@ if (!function_exists('redirectLab')) {
     }
 }
 
+if (!function_exists('formatarCPFExibicao')) {
+    function formatarCPFExibicao($cpf) {
+        $d = preg_replace('/\D/', '', (string)$cpf);
+        if (strlen($d) === 11) {
+            return substr($d, 0, 3) . '.' . substr($d, 3, 3) . '.' . substr($d, 6, 3) . '-' . substr($d, 9, 2);
+        }
+        return (string)$cpf;
+    }
+}
+
 $abrir_modal_edit_user = false;
 
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_usuario'])) {
@@ -59,16 +74,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_usuario'])) {
                 redirectLab('view-lab', 'tab-usuarios');
                 
             } elseif ($acao === 'editar') {
-                $nome = trim($_POST['edit_nome']);
-                $email = trim($_POST['edit_email']);
-                $cpf = trim($_POST['edit_cpf']);
-                $tipo = trim($_POST['edit_tipo']);
-                $nova_senha = $_POST['edit_senha'];
+                $nome = trim($_POST['edit_nome'] ?? '');
+                $email = mb_strtolower(trim($_POST['edit_email'] ?? ''), 'UTF-8');
+                $cpf = trim($_POST['edit_cpf'] ?? '');
+                $tipo = trim($_POST['edit_tipo'] ?? '');
+                $nova_senha = $_POST['edit_senha'] ?? '';
 
-                $matricula = ($tipo === 'padrao') ? trim($_POST['edit_matricula']) : null;
-                $siape = ($tipo === 'admin') ? trim($_POST['edit_siape']) : null;
+                $matricula = ($tipo === 'padrao') ? trim($_POST['edit_matricula'] ?? '') : null;
+                $siape = in_array($tipo, ['admin', 'resp'], true) ? trim($_POST['edit_siape'] ?? '') : null;
 
-                if (empty($nome) || strlen($nome) < 3) $erros_lab['edit_nome'] = "Mín. 3 letras.";
+                if (empty($nome) || mb_strlen($nome, 'UTF-8') < 3) $erros_lab['edit_nome'] = "Mín. 3 letras.";
                 $cpf_limpo = preg_replace('/[^0-9]/', '', $cpf); 
                 if (empty($cpf_limpo) || strlen($cpf_limpo) !== 11) $erros_lab['edit_cpf'] = "Exatos 11 dígitos.";
                 if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) $erros_lab['edit_email'] = "E-mail inválido.";
@@ -81,52 +96,52 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_usuario'])) {
                     if (!empty($nova_senha)) {
                         $hash = password_hash($nova_senha, PASSWORD_DEFAULT);
                         $stmt_edit = $conn->prepare("UPDATE Usuarios SET Nome=?, Email=?, CPF=?, Matricula=?, SIAPE=?, Tipo_user=?, Senha=? WHERE id_user=?");
-                        $stmt_edit->bind_param("sssssssi", $nome, $email, $cpf, $matricula, $siape, $tipo, $hash, $id_alvo);
+                        $stmt_edit->bind_param("sssssssi", $nome, $email, $cpf_limpo, $matricula, $siape, $tipo, $hash, $id_alvo);
                     } else {
                         $stmt_edit = $conn->prepare("UPDATE Usuarios SET Nome=?, Email=?, CPF=?, Matricula=?, SIAPE=?, Tipo_user=? WHERE id_user=?");
-                        $stmt_edit->bind_param("ssssssi", $nome, $email, $cpf, $matricula, $siape, $tipo, $id_alvo);
+                        $stmt_edit->bind_param("ssssssi", $nome, $email, $cpf_limpo, $matricula, $siape, $tipo, $id_alvo);
                     }
                     $stmt_edit->execute();
+                    $stmt_edit->close();
                     $_SESSION['msg_sucesso_lab'] = "Dados do utilizador atualizados com sucesso!";
                     redirectLab('view-lab', 'tab-usuarios');
                 }
                 
             } elseif ($acao === 'adicionar') {
-                $tipo = trim($_POST['add_tipo']);
-                $cpf = trim($_POST['add_cpf']);
-                $nome = trim($_POST['add_nome']);
-                $email = trim($_POST['add_email']);
-                $nascimento = $_POST['add_nascimento'];
-                $senha = $_POST['add_senha'];
-                $confirma = $_POST['add_confirma'];
+                $tipo = trim($_POST['add_tipo'] ?? '');
+                $cpf = trim($_POST['add_cpf'] ?? '');
+                $nome = trim($_POST['add_nome'] ?? '');
+                $email = mb_strtolower(trim($_POST['add_email'] ?? ''), 'UTF-8');
+                $nascimento = trim($_POST['add_nascimento'] ?? '');
                 
                 $dinamico = isset($_POST['add_dinamico']) ? trim($_POST['add_dinamico']) : null;
                 $matricula = ($tipo === 'padrao') ? $dinamico : null;
-                $siape = ($tipo === 'admin') ? $dinamico : null;
+                $siape = in_array($tipo, ['admin', 'resp'], true) ? $dinamico : null;
 
-                if (empty($nome) || strlen($nome) < 3) $erros_lab['add_nome'] = "Mín. 3 letras.";
+                if (empty($nome) || mb_strlen($nome, 'UTF-8') < 3) $erros_lab['add_nome'] = "Mín. 3 letras.";
                 $cpf_limpo = preg_replace('/[^0-9]/', '', $cpf); 
                 if (empty($cpf_limpo) || strlen($cpf_limpo) !== 11) $erros_lab['add_cpf'] = "Exatos 11 dígitos.";
-                if (empty($tipo)) $erros_lab['add_tipo'] = "Selecione o nível.";
-                elseif ($tipo === 'padrao' && (empty($matricula) || strlen($matricula) !== 10 || !is_numeric($matricula))) $erros_lab['add_dinamico'] = "Exatos 10 números.";
-                elseif ($tipo === 'admin' && (empty($siape) || strlen($siape) !== 7 || !is_numeric($siape))) $erros_lab['add_dinamico'] = "Exatos 7 números.";
+                if (!in_array($tipo, ['padrao', 'resp', 'admin'], true)) $erros_lab['add_tipo'] = "Selecione o nível.";
+                elseif ($tipo === 'padrao' && (empty($matricula) || strlen($matricula) !== 10 || !ctype_digit($matricula))) $erros_lab['add_dinamico'] = "Exatos 10 números.";
+                elseif (in_array($tipo, ['admin', 'resp'], true) && (empty($siape) || strlen($siape) !== 7 || !ctype_digit($siape))) $erros_lab['add_dinamico'] = "Exatos 7 números.";
                 
                 if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) $erros_lab['add_email'] = "E-mail inválido.";
-                $data_atual = date("Y-m-d");
-                if (empty($nascimento) || $nascimento > $data_atual) $erros_lab['add_nascimento'] = "Data inválida.";
-                if (empty($senha) || strlen($senha) < 8) $erros_lab['add_senha'] = "Mín. 8 caracteres.";
-                if ($senha !== $confirma) $erros_lab['add_confirma'] = "Senhas não coincidem.";
+                $d_obj = DateTime::createFromFormat('Y-m-d', $nascimento);
+                if (!$d_obj || $d_obj->format('Y-m-d') !== $nascimento || $nascimento > date('Y-m-d') || $nascimento < '1920-01-01') {
+                    $erros_lab['add_nascimento'] = "Data inválida.";
+                }
 
                 if (count($erros_lab) > 0) {
                     $erros_lab['geral'] = "Preencha todos os campos corretamente e tente novamente.";
                     $sub_aba_ativa = "tab-novo-usuario"; 
                 } else {
-                    $hash = password_hash($senha, PASSWORD_DEFAULT);
-                    $stmt_add = $conn->prepare("INSERT INTO Usuarios (Nome, CPF, Matricula, SIAPE, Email, Data_nasc, Senha, Tipo_user) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-                    $stmt_add->bind_param("ssssssss", $nome, $cpf, $matricula, $siape, $email, $nascimento, $hash, $tipo);
+                    $validado_inicial = 'nao';
+                    $stmt_add = $conn->prepare("INSERT INTO Usuarios (Nome, CPF, Matricula, SIAPE, Email, Data_nasc, Senha, Tipo_user, validado) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)");
+                    $stmt_add->bind_param("ssssssss", $nome, $cpf_limpo, $matricula, $siape, $email, $nascimento, $tipo, $validado_inicial);
                     $stmt_add->execute();
+                    $stmt_add->close();
                     
-                    $_SESSION['msg_sucesso_lab'] = "Utilizador cadastrado com sucesso!";
+                    $_SESSION['msg_sucesso_lab'] = "Utilizador cadastrado! No 1º login ele validará o e-mail e criará a senha.";
                     redirectLab('view-lab', 'tab-usuarios'); 
                 }
             }
@@ -159,10 +174,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_item'])) {
             $descricao = trim($_POST['add_item_descricao']);
             $qntd = isset($_POST['add_item_qntd']) ? intval($_POST['add_item_qntd']) : -1;
             
-            if (empty($nome) || strlen($nome) < 3) $erros_lab['item_nome'] = "O nome deve ter no mínimo 3 caracteres.";
+            if (empty($nome) || mb_strlen($nome, 'UTF-8') < 3) $erros_lab['item_nome'] = "O nome deve ter no mínimo 3 caracteres.";
             if ($categoria <= 0) $erros_lab['item_categoria'] = "Selecione uma categoria válida.";
             if ($qntd < 0) $erros_lab['item_qntd'] = "A quantidade não pode ser negativa.";
-            if (empty($descricao) || strlen($descricao) < 10) $erros_lab['item_descricao'] = "Forneça uma descrição técnica (mín. 10 caracteres).";
+            if (empty($descricao) || mb_strlen($descricao, 'UTF-8') < 10) $erros_lab['item_descricao'] = "Forneça uma descrição técnica (mín. 10 caracteres).";
 
             if (count($erros_lab) > 0) {
                 $erros_lab['geral'] = "Por favor, verifique os campos destacados e tente novamente.";
@@ -179,6 +194,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_item'])) {
                 $stmt_item = $conn->prepare("INSERT INTO Item (Nome, Descricao_Item, Qntd, id_cat, Imagem) VALUES (?, ?, ?, ?, ?)");
                 $stmt_item->bind_param("ssiis", $nome, $descricao, $qntd, $categoria, $imagem);
                 $stmt_item->execute();
+                $stmt_item->close();
                 
                 $_SESSION['msg_sucesso_lab'] = "Item adicionado ao estoque!";
                 redirectLab('view-lab', 'tab-estoque');
@@ -193,7 +209,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_item'])) {
         } elseif ($acao_item === 'toggle_status') {
             $id_alvo_item = intval($_POST['id_alvo_item']);
             
-           
             $res = $conn->query("SELECT i.status_item, c.status_cat FROM Item i LEFT JOIN Categoria c ON i.id_cat = c.id_cat WHERE i.id_item = $id_alvo_item");
             $dados = $res->fetch_assoc();
             
@@ -216,10 +231,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_item'])) {
             $descricao = trim($_POST['edit_item_descricao']);
             $qntd = intval($_POST['edit_item_qntd']);
 
-            if (empty($nome) || strlen($nome) < 3) $erros_lab['edit_item_nome'] = "O nome deve ter no mínimo 3 caracteres.";
+            if (empty($nome) || mb_strlen($nome, 'UTF-8') < 3) $erros_lab['edit_item_nome'] = "O nome deve ter no mínimo 3 caracteres.";
             if ($categoria <= 0) $erros_lab['edit_item_categoria'] = "Selecione uma categoria válida.";
             if ($qntd < 0) $erros_lab['edit_item_qntd'] = "A quantidade não pode ser negativa.";
-            if (empty($descricao) || strlen($descricao) < 10) $erros_lab['edit_item_descricao'] = "Forneça uma descrição técnica (mín. 10 caracteres).";
+            if (empty($descricao) || mb_strlen($descricao, 'UTF-8') < 10) $erros_lab['edit_item_descricao'] = "Forneça uma descrição técnica (mín. 10 caracteres).";
 
             if (count($erros_lab) > 0) {
                 $erros_lab['geral_edit_item'] = "Erro na edição. Verifique os campos.";
@@ -238,6 +253,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_item'])) {
                     $stmt_edit_item->bind_param("ssiii", $nome, $descricao, $qntd, $categoria, $id_alvo_item);
                 }
                 $stmt_edit_item->execute();
+                $stmt_edit_item->close();
                 $_SESSION['msg_sucesso_lab'] = "Item atualizado com sucesso!";
                 redirectLab('view-lab', 'tab-estoque');
             }
@@ -264,8 +280,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_categoria'])) {
             $nome_cat = trim($_POST['cat_nome']);
             $desc_cat = trim($_POST['cat_desc']);
 
-            if (empty($nome_cat) || strlen($nome_cat) < 3) $erros_lab['cat_nome'] = "O nome deve ter no mínimo 3 caracteres.";
-            if (empty($desc_cat) || strlen($desc_cat) < 10) $erros_lab['cat_desc'] = "A descrição deve ter no mínimo 10 caracteres.";
+            if (empty($nome_cat) || mb_strlen($nome_cat, 'UTF-8') < 3) $erros_lab['cat_nome'] = "O nome deve ter no mínimo 3 caracteres.";
+            if (empty($desc_cat) || mb_strlen($desc_cat, 'UTF-8') < 10) $erros_lab['cat_desc'] = "A descrição deve ter no mínimo 10 caracteres.";
 
             if (!isset($erros_lab['cat_nome'])) {
                 $stmt_dup = $conn->prepare("SELECT id_cat FROM Categoria WHERE LOWER(Nome) = LOWER(?) LIMIT 1");
@@ -284,6 +300,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_categoria'])) {
                 $stmt_cat = $conn->prepare("INSERT INTO Categoria (Nome, Descricao_cat) VALUES (?, ?)");
                 $stmt_cat->bind_param("ss", $nome_cat, $desc_cat);
                 $stmt_cat->execute();
+                $stmt_cat->close();
                 
                 $_SESSION['msg_sucesso_lab'] = "Categoria criada com sucesso!";
                 redirectLab('view-lab', 'tab-categorias');
@@ -294,8 +311,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_categoria'])) {
             $nome_cat = trim($_POST['edit_cat_nome']);
             $desc_cat = trim($_POST['edit_cat_desc']);
 
-            if (empty($nome_cat) || strlen($nome_cat) < 3) $erros_lab['edit_cat_nome'] = "O nome deve ter no mínimo 3 caracteres.";
-            if (empty($desc_cat) || strlen($desc_cat) < 10) $erros_lab['edit_cat_desc'] = "A descrição deve ter no mínimo 10 caracteres.";
+            if (empty($nome_cat) || mb_strlen($nome_cat, 'UTF-8') < 3) $erros_lab['edit_cat_nome'] = "O nome deve ter no mínimo 3 caracteres.";
+            if (empty($desc_cat) || mb_strlen($desc_cat, 'UTF-8') < 10) $erros_lab['edit_cat_desc'] = "A descrição deve ter no mínimo 10 caracteres.";
 
             if (!isset($erros_lab['edit_cat_nome'])) {
                 $stmt_dup = $conn->prepare("SELECT id_cat FROM Categoria WHERE LOWER(Nome) = LOWER(?) AND id_cat != ? LIMIT 1");
@@ -315,6 +332,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_categoria'])) {
                 $stmt_edit_cat = $conn->prepare("UPDATE Categoria SET Nome=?, Descricao_cat=? WHERE id_cat=?");
                 $stmt_edit_cat->bind_param("ssi", $nome_cat, $desc_cat, $id_cat);
                 $stmt_edit_cat->execute();
+                $stmt_edit_cat->close();
                 
                 $_SESSION['msg_sucesso_lab'] = "Categoria atualizada!";
                 redirectLab('view-lab', 'tab-categorias');
@@ -328,7 +346,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_categoria'])) {
             $status_atual_cat = $cat['status_cat'] ?? 'ativo';
             
             if ($status_atual_cat === 'ativo') {
-               
                 $res_itens = $conn->query("SELECT COUNT(*) as qtd FROM Item WHERE id_cat = $id_cat AND (status_item = 'ativo' OR status_item IS NULL)");
                 $qtd = $res_itens->fetch_assoc()['qtd'];
                 
@@ -341,7 +358,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['acao_categoria'])) {
                     redirectLab('view-lab', 'tab-categorias');
                 }
             } else {
-                
                 $conn->query("UPDATE Categoria SET status_cat = 'ativo' WHERE id_cat = $id_cat");
                 $_SESSION['msg_sucesso_lab'] = "Categoria ativada com sucesso!";
                 redirectLab('view-lab', 'tab-categorias');
@@ -415,7 +431,8 @@ while ($cat = $res_categorias->fetch_assoc()) {
             <img src="LOGOCHECKADAP.jpg" alt="Logo LEPEP" class="background-logo">
         </div>
     </div>
-<?php include 'LABPEDIDOSCHECKADM.php'; ?>
+
+    <?php include 'LABPEDIDOSCHECKADM.php'; ?>
 
     <div id="tab-estoque" class="spa-tab" style="display: none;">
         <div class="content-area">
@@ -521,16 +538,16 @@ while ($cat = $res_categorias->fetch_assoc()) {
                     <select name="add_item_categoria" required class="<?php echo isset($erros_lab['item_categoria']) ? 'input-error' : ''; ?>">
                         <option value="">Selecione uma Categoria...</option>
                         <?php 
-$cat_selecionada = isset($_POST['add_item_categoria']) ? $_POST['add_item_categoria'] : '';
-foreach($categorias_array as $cat): 
-    $status_c = $cat['status_cat'] ?? 'ativo';
-    if ($status_c === 'ativo'): 
-?>
-    <option value="<?php echo $cat['id_cat']; ?>" <?php echo ($cat_selecionada == $cat['id_cat']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($cat['Nome']); ?></option>
-<?php 
-    endif;
-endforeach; 
-?>
+                        $cat_selecionada = isset($_POST['add_item_categoria']) ? $_POST['add_item_categoria'] : '';
+                        foreach($categorias_array as $cat): 
+                            $status_c = $cat['status_cat'] ?? 'ativo';
+                            if ($status_c === 'ativo'): 
+                        ?>
+                            <option value="<?php echo $cat['id_cat']; ?>" <?php echo ($cat_selecionada == $cat['id_cat']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($cat['Nome']); ?></option>
+                        <?php 
+                            endif;
+                        endforeach; 
+                        ?>
                     </select>
                     <?php if(isset($erros_lab['item_categoria'])): ?><div class="error-text"><i class="bi bi-exclamation-circle-fill"></i> <?php echo $erros_lab['item_categoria']; ?></div><?php endif; ?>
                 </div>
@@ -549,7 +566,7 @@ endforeach;
                 
                 <div class="form-actions">
                     <button type="submit" class="btn-primary-action"><i class="bi bi-save"></i> Salvar no Estoque</button>
-                    <button type="button" class="btn-secondary-action" onclick="window.location.href='FECHECKADM.php'">Cancelar</button>
+                    <button type="button" class="btn-secondary-action" onclick="switchLabTab('tab-estoque', 'Gerenciamento de Estoque')">Cancelar</button>
                 </div>
             </form>
         </div>
@@ -667,6 +684,7 @@ endforeach;
                             $email_u = htmlspecialchars($u['Email']);
                             $tipo_u = ucfirst($u['Tipo_user']);
                             $status_u = $u['status'];
+                            $cpf_formatado = formatarCPFExibicao($u['CPF'] ?? '');
                             
                             $cor_status = ($status_u === 'ativo') ? 'green' : 'red';
                             $texto_status = ($status_u === 'ativo') ? 'Ativo' : 'Bloqueado';
@@ -675,7 +693,7 @@ endforeach;
                             
                             $dados_json = htmlspecialchars(json_encode([
                                 'id' => $u['id_user'], 'nome' => $u['Nome'], 'email' => $u['Email'], 
-                                'cpf' => $u['CPF'], 'matricula' => $u['Matricula'], 'siape' => $u['SIAPE'], 'tipo' => $u['Tipo_user']
+                                'cpf' => $cpf_formatado, 'matricula' => $u['Matricula'], 'siape' => $u['SIAPE'], 'tipo' => $u['Tipo_user']
                             ]), ENT_QUOTES, 'UTF-8');
                         ?>
                             <tr data-user-id="<?php echo $id_u; ?>" data-status="<?php echo $status_u; ?>">
@@ -699,7 +717,7 @@ endforeach;
                                                 
                                                 <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 20px;">
                                                     <p style="margin: 0 0 8px 0; font-size: 0.95rem;"><strong>Nome:</strong> <?php echo $nome_u; ?></p>
-                                                    <p style="margin: 0 0 8px 0; font-size: 0.95rem;"><strong>CPF:</strong> <?php echo !empty($u['CPF']) ? htmlspecialchars($u['CPF']) : 'Não informado'; ?></p>
+                                                    <p style="margin: 0 0 8px 0; font-size: 0.95rem;"><strong>CPF:</strong> <?php echo !empty($cpf_formatado) ? htmlspecialchars($cpf_formatado) : 'Não informado'; ?></p>
                                                     <p style="margin: 0 0 8px 0; font-size: 0.95rem;"><strong>Matrícula:</strong> <?php echo !empty($u['Matricula']) ? htmlspecialchars($u['Matricula']) : 'N/A'; ?></p>
                                                     <p style="margin: 0; font-size: 0.95rem;"><strong>SIAPE:</strong> <?php echo !empty($u['SIAPE']) ? htmlspecialchars($u['SIAPE']) : 'N/A'; ?></p>
                                                 </div>
@@ -828,19 +846,12 @@ endforeach;
                         <?php if(isset($erros_lab['add_email'])): ?><div class="error-text"><i class="bi bi-exclamation-circle-fill"></i> <?php echo $erros_lab['add_email']; ?></div><?php endif; ?>
                     </div>
                 </div>
-                <h3 class="form-section-title" style="margin-top: 1rem;"><i class="bi bi-lock"></i> Dados de Acesso</h3>
-                <div class="form-row">
-                    <div class="input-group">
-                        <label>Senha</label>
-                        <input type="password" name="add_senha" placeholder="Mín. 8 caracteres" required class="<?php echo isset($erros_lab['add_senha']) ? 'input-error' : ''; ?>">
-                        <?php if(isset($erros_lab['add_senha'])): ?><div class="error-text"><i class="bi bi-exclamation-circle-fill"></i> <?php echo $erros_lab['add_senha']; ?></div><?php endif; ?>
-                    </div>
-                    <div class="input-group">
-                        <label>Confirmação</label>
-                        <input type="password" name="add_confirma" required class="<?php echo isset($erros_lab['add_confirma']) ? 'input-error' : ''; ?>">
-                        <?php if(isset($erros_lab['add_confirma'])): ?><div class="error-text"><i class="bi bi-exclamation-circle-fill"></i> <?php echo $erros_lab['add_confirma']; ?></div><?php endif; ?>
-                    </div>
+
+                <div style="background-color: #f0f6ff; border-left: 4px solid var(--primary-color); padding: 12px 15px; border-radius: 0 8px 8px 0; margin: 15px 0; font-size: 0.9rem; color: #333;">
+                    <strong><i class="bi bi-envelope-check"></i> Primeiro Acesso e Senha:</strong><br>
+                    Não é necessário definir uma senha agora. No primeiro login, o utilizador informará apenas o <strong>CPF</strong> (com a senha em branco), receberá um código de verificação no <strong>e-mail cadastrado</strong> e criará sua própria senha.
                 </div>
+
                 <div class="form-actions">
                     <button type="submit" class="btn-primary-action"><i class="bi bi-person-plus"></i> Cadastrar Utilizador</button>
                     <button type="button" class="btn-secondary-action" onclick="switchLabTab('tab-usuarios', 'Gerenciamento de Usuários')">Cancelar</button>
@@ -849,26 +860,6 @@ endforeach;
         </div>
     </div>
 </main>
-
-<form id="form-acao-generica" method="POST" action="FECHECKADM.php" style="display:none;">
-    <input type="hidden" name="" id="input-acao">
-    <input type="hidden" name="" id="input-id">
-</form>
-
-<div id="modal-recusa" class="modal-overlay">
-    <div class="modal-content">
-        <h3 class="modal-heading-red"><i class="bi bi-exclamation-triangle"></i> Recusar Pedido</h3>
-        <p id="modal-msg-titulo" style="margin-bottom:15px; color:#555;">Recusando pedido.</p>
-        <div class="modal-input-group">
-            <label for="justificativa" style="text-align:left; display:block; margin-bottom:5px; font-weight:bold;">Justificativa da recusa (Opcional):</label>
-            <textarea id="justificativa" rows="4" style="width:100%; border-radius:8px; border:1px solid #ccc; padding:10px; resize:vertical;"></textarea>
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 15px; margin-top: 25px; width: 100%;">
-            <button class="btn-cancel" onclick="document.getElementById('modal-recusa').style.display='none'">Cancelar</button>
-            <button class="btn-modal-confirm-delete" onclick="confirmarRecusa()">Confirmar Recusa</button>
-        </div>
-    </div>
-</div>
 
 <div id="modalConfirmacao" class="modal-overlay">
     <div class="modal-content">
@@ -969,7 +960,7 @@ endforeach;
 
             <div style="display: flex; justify-content: flex-end; gap: 15px; margin-top: 25px; width: 100%;">
                 <button type="submit" class="btn-primary-action"><i class="bi bi-save"></i> Atualizar Item</button>
-                <button type="button" class="btn-secondary-action" onclick="switchLabTab('tab-estoque', 'Gerenciamento de Estoque')">Cancelar</button>
+                <button type="button" class="btn-secondary-action" onclick="document.getElementById('modalEditItem').style.display='none'">Cancelar</button>
             </div>
         </form>
     </div>
@@ -999,7 +990,7 @@ endforeach;
                 </div>
                 <div class="input-group" style="flex:1;">
                     <label>CPF</label>
-                    <input type="text" name="edit_cpf" id="edit_cpf" style="width:100%; height:45px;" class="<?php echo isset($erros_lab['edit_cpf']) ? 'input-error' : ''; ?>">
+                    <input type="text" name="edit_cpf" id="edit_cpf" maxlength="14" style="width:100%; height:45px;" class="<?php echo isset($erros_lab['edit_cpf']) ? 'input-error' : ''; ?>">
                     <?php if(isset($erros_lab['edit_cpf'])): ?><div class="error-text"><i class="bi bi-exclamation-circle-fill"></i> <?php echo $erros_lab['edit_cpf']; ?></div><?php endif; ?>
                 </div>
             </div>
@@ -1151,66 +1142,11 @@ endforeach;
         if (userStatusFilter) userStatusFilter.addEventListener('change', filterUsuarios);
     });
 
-    function switchLabFilter(targetId, btn) {
-        document.querySelectorAll('#tab-pedidos-lab .btn-filter').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        document.querySelectorAll('#tab-pedidos-lab .orders-container').forEach(c => c.style.display = 'none');
-        document.getElementById(targetId).style.display = 'block';
-    }
-
-    function aprovarPedido(id) { 
-        if(confirm('Aprovar pedido #' + id + '?')) showToast('Pedido Aprovado!', 'success'); 
-    }
-    
-    let pedidoAtualId = null;
-    function abrirModalRecusa(id) {
-        pedidoAtualId = id;
-        document.getElementById('modal-msg-titulo').innerText = `Você está recusando o pedido #${id}`;
-        document.getElementById('justificativa').value = '';
-        document.getElementById('modal-recusa').style.display = 'flex'; 
-    }
-    function fecharModalRecusa() { document.getElementById('modal-recusa').style.display = 'none'; pedidoAtualId = null;}
-    function confirmarRecusa() { 
-        if(pedidoAtualId) {
-            showToast(`Pedido #${pedidoAtualId} RECUSADO.`, 'error'); 
-            fecharModalRecusa(); 
-        }
-    }
-
-    function abrirDevolucao(idPedido, usuario, data) {
-        document.getElementById('dev-pedido-id').innerText = `Pedido #${idPedido}`;
-        document.getElementById('dev-pedido-user').innerText = usuario;
-        document.getElementById('dev-pedido-data').innerText = data;
-        switchLabTab('tab-devolucao', 'Conferência de Devolução');
-    }
-
-    function calcularStatusDevolucao(inputElement, maxQtd) {
-        let devolvida = parseInt(inputElement.value) || 0;
-        if (devolvida > maxQtd) { devolvida = maxQtd; inputElement.value = maxQtd; }
-        if (devolvida < 0) { devolvida = 0; inputElement.value = 0; }
-        
-        const cell = inputElement.closest('tr').querySelector('.status-cell');
-        const diff = maxQtd - devolvida;
-        
-        if (diff === 0) {
-            cell.innerHTML = '<span class="status-ok"><i class="bi bi-check-circle-fill"></i> Ok</span>';
-        } else {
-            cell.innerHTML = `<span class="status-falta">Faltam ${diff}</span>`;
-        }
-    }
-
-    function finalizarDevolucao() {
-        showToast('Devolução finalizada e estoque atualizado com sucesso!', 'success');
-        switchLabTab('tab-pedidos-lab', 'Gerenciamento de Pedidos');
-    }
-
     function togglePedidos(btn, userId) {
         const rowDetail = document.getElementById('row-detail-' + userId);
         const icon = btn.querySelector('i');
 
-        if (!rowDetail) {
-            return;
-        }
+        if (!rowDetail) return;
 
         const estaAberto = rowDetail.classList.contains('row-aberta');
 
@@ -1254,7 +1190,6 @@ endforeach;
         form.submit();
     }
 
-    /* === LÓGICA DE CONFIRMAÇÃO MODALIZADA === */
     let acaoPendente = null;
 
     function abrirModalConfirmacao(tipo, acao, id) {
@@ -1322,7 +1257,6 @@ endforeach;
     function acaoItem(acao, id) { abrirModalConfirmacao('item', acao, id); }
     function acaoCategoria(acao, id) { abrirModalConfirmacao('categoria', acao, id); }
     function acaoUsuario(acao, id) { abrirModalConfirmacao('usuario', acao, id); }
-    /* ========================================= */
 
     function abrirModalEditUser(btn) {
         try {
@@ -1331,7 +1265,7 @@ endforeach;
             document.getElementById('edit_id_alvo').value = dados.id;
             document.getElementById('edit_nome').value = dados.nome;
             document.getElementById('edit_email').value = dados.email;
-            document.getElementById('edit_cpf').value = dados.cpf || '';
+            document.getElementById('edit_cpf').value = formatarValorCPF(dados.cpf || '');
             document.getElementById('edit_matricula').value = dados.matricula || '';
             document.getElementById('edit_siape').value = dados.siape || '';
             document.getElementById('edit_tipo').value = dados.tipo;
@@ -1366,7 +1300,7 @@ endforeach;
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-        const modaisParaMover = ['modal-recusa', 'modalEditCategoria', 'modalEditItem', 'modalEditUser', 'modalConfirmacao'];
+        const modaisParaMover = ['modalEditCategoria', 'modalEditItem', 'modalEditUser', 'modalConfirmacao'];
         modaisParaMover.forEach(id => {
             const modal = document.getElementById(id);
             if (modal) { document.body.appendChild(modal); }
@@ -1374,9 +1308,7 @@ endforeach;
     });
 </script>
 
-<?php 
-if (isset($abrir_modal_edit_item) && $abrir_modal_edit_item): 
-?>
+<?php if (isset($abrir_modal_edit_item) && $abrir_modal_edit_item): ?>
 <script>
     window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('edit_id_alvo_item').value = <?php echo json_encode($_POST['id_alvo_item'] ?? ''); ?>;
@@ -1405,7 +1337,7 @@ if (isset($abrir_modal_edit_item) && $abrir_modal_edit_item):
     window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('edit_id_alvo').value = <?php echo json_encode($_POST['id_alvo'] ?? ''); ?>;
         document.getElementById('edit_nome').value = <?php echo json_encode($_POST['edit_nome'] ?? ''); ?>;
-        document.getElementById('edit_cpf').value = <?php echo json_encode($_POST['edit_cpf'] ?? ''); ?>;
+        document.getElementById('edit_cpf').value = formatarValorCPF(<?php echo json_encode($_POST['edit_cpf'] ?? ''); ?>);
         document.getElementById('edit_matricula').value = <?php echo json_encode($_POST['edit_matricula'] ?? ''); ?>;
         document.getElementById('edit_siape').value = <?php echo json_encode($_POST['edit_siape'] ?? ''); ?>;
         document.getElementById('edit_tipo').value = <?php echo json_encode($_POST['edit_tipo'] ?? ''); ?>;

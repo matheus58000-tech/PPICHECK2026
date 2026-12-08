@@ -1,6 +1,7 @@
 <?php
-session_start();
+require_once __DIR__ . '/sessao.php';
 require_once __DIR__ . '/envia_email.php';
+
 header('Content-Type: application/json; charset=utf-8');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -43,7 +44,6 @@ if ($modo === 'inicial') {
     exit();
 }
 
-// Libera a sessão ANTES da conexão SMTP para não travar a submissão do código em verificacao.php
 session_write_close();
 
 $enviado = enviarCodigoEmail($email, $codigo);
