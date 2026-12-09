@@ -37,6 +37,15 @@ if ($categorias_disponiveis) {
         .add-to-cart-btn {
             display: none !important;
         }
+
+        .main-header {
+            transition: transform 0.3s ease;
+            will-change: transform;
+        }
+
+        .main-header.header-hidden {
+            transform: translateY(-100%);
+        }
     </style>
 </head>
 <body>
@@ -315,8 +324,47 @@ if ($categorias_disponiveis) {
             document.getElementById('productModal').style.display = 'flex';
         }
 
+        function initNavbarAutoHide() {
+            const header = document.querySelector('.main-header');
+            if (!header) return;
+
+            let lastScrollY = window.scrollY || window.pageYOffset || 0;
+            let ticking = false;
+            const threshold = 80;
+
+            function atualizarNavbar() {
+                const currentScrollY = window.scrollY || window.pageYOffset || 0;
+                const dropdown = document.getElementById('filter-dropdown');
+                const searchBar = document.getElementById('search-bar');
+                const productModal = document.getElementById('productModal');
+
+                const dropdownAberto = dropdown && dropdown.classList.contains('open');
+                const buscaFocada = searchBar && document.activeElement === searchBar;
+                const modalAberto = productModal && productModal.style.display === 'flex';
+
+                if (dropdownAberto || buscaFocada || modalAberto || currentScrollY <= threshold) {
+                    header.classList.remove('header-hidden');
+                } else if (currentScrollY > lastScrollY + 5) {
+                    header.classList.add('header-hidden');
+                } else if (currentScrollY < lastScrollY - 5) {
+                    header.classList.remove('header-hidden');
+                }
+
+                lastScrollY = Math.max(currentScrollY, 0);
+                ticking = false;
+            }
+
+            window.addEventListener('scroll', function() {
+                if (!ticking) {
+                    window.requestAnimationFrame(atualizarNavbar);
+                    ticking = true;
+                }
+            }, { passive: true });
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             aplicarLimiteCatalogo();
+            initNavbarAutoHide();
             const inputBusca = document.getElementById('search-bar');
             if (inputBusca) {
                 inputBusca.addEventListener('input', aplicarFiltros);
