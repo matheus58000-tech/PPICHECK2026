@@ -147,6 +147,11 @@ if ($categorias_disponiveis) {
                     </div>
                 <?php endif; ?>
             </div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button type="button" id="btn-ver-mais-catalogo" class="btn-ver-mais" onclick="verMaisCatalogo()" style="display:none;">
+                    <i class="bi bi-plus-circle"></i> Ver mais
+                </button>
+            </div>
         </div>
     </main>
 
@@ -188,6 +193,30 @@ if ($categorias_disponiveis) {
 
     <script>
         let categoriaAtiva = '';
+        let limiteCatalogo = 30;
+
+        function aplicarLimiteCatalogo() {
+            const scope = document.getElementById('tab-catalogo');
+            if (!scope) return;
+            const cards = [...scope.querySelectorAll('.item-card')];
+            const btn = document.getElementById('btn-ver-mais-catalogo');
+            let count = 0;
+            cards.forEach(card => {
+                card.classList.remove('card-extra-hidden');
+                count++;
+                if (count > limiteCatalogo) card.classList.add('card-extra-hidden');
+            });
+            const restantes = Math.max(cards.length - limiteCatalogo, 0);
+            if (btn) {
+                btn.style.display = restantes > 0 ? 'inline-flex' : 'none';
+                btn.innerHTML = '<i class="bi bi-plus-circle"></i> Ver mais (' + restantes + ')';
+            }
+        }
+
+        function verMaisCatalogo() {
+            limiteCatalogo += 30;
+            aplicarLimiteCatalogo();
+        }
 
         function toggleFilterMenu(event) {
             event.stopPropagation();
@@ -215,6 +244,7 @@ if ($categorias_disponiveis) {
             const termo = inputBusca ? inputBusca.value.toLowerCase().trim() : '';
             const cards = document.querySelectorAll('.item-card');
             let encontrou = false;
+            aplicarLimiteCatalogo();
 
             cards.forEach(card => {
                 const nome = (card.getAttribute('data-name') || '').toLowerCase();
@@ -286,6 +316,7 @@ if ($categorias_disponiveis) {
         }
 
         document.addEventListener('DOMContentLoaded', function() {
+            aplicarLimiteCatalogo();
             const inputBusca = document.getElementById('search-bar');
             if (inputBusca) {
                 inputBusca.addEventListener('input', aplicarFiltros);
